@@ -52,4 +52,7 @@ def test_loop_controls_reach_the_sessions_heartbeat_beside_a_loop(hermes_home):
     status = loop("status")["output"]
     assert "Loop (active" in status and "Heartbeat (every 2m" in status
     assert loop("stop")["output"] == "✓ Loop stopped." and load_heartbeat("s2") is not None
+    # The stopped loop's row stays on disk; a fresh manager must not let it swallow the heartbeat's resume.
+    assert loop("pause")["heartbeat"] == "pause" and load_heartbeat("s2").status == "paused"
+    assert loop("resume")["heartbeat"] == "resume" and load_heartbeat("s2").status == "active"
     assert loop("stop")["output"] == "✓ Heartbeat stopped." and load_heartbeat("s2") is None

@@ -16,6 +16,8 @@ import time
 from dataclasses import dataclass, field, fields, asdict
 from typing import Any, Dict, List, Optional, Tuple
 
+from hermes_cli.heartbeat import interval_seconds as heartbeat_interval_seconds
+
 logger = logging.getLogger(__name__)
 
 
@@ -39,11 +41,6 @@ _LOOP_COMPLETE_RE = re.compile(
 _INTERVAL_TOKEN_RE = re.compile(
     r"^(?=\d)(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$", re.IGNORECASE
 )
-# /heartbeat's single-unit spellings (1.5h, 90sec, 10min, 2hours, 1d), so its intervals parse here too.
-_UNIT_TOKEN_RE = re.compile(
-    r"^(\d+(?:\.\d+)?)(s|sec|secs|seconds?|m|min|mins|minutes?|h|hr|hrs|hours?|d|days?)$", re.IGNORECASE
-)
-_UNIT_SECONDS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
 
 
 WAKEUP_PROMPT_TEMPLATE = (
@@ -82,8 +79,9 @@ def parse_interval_token(token: str) -> Optional[int]:
     if m:
         h, mnt, s = (int(g) if g else 0 for g in m.groups())
         total = h * 3600 + mnt * 60 + s
-    elif token and (unit := _UNIT_TOKEN_RE.match(token.strip())):
-        total = int(float(unit.group(1)) * _UNIT_SECONDS[unit.group(2)[0].lower()])
+    elif token and not any(c.isspace() for c in token.strip()) and (
+            unit := heartbeat_interval_seconds(token.strip())) is not None:
+        total = unit  # /heartbeat's single-unit spellings: 1.5h, 90sec, 10min, 2hours, 1d
     else:
         return None
     return total if total > 0 else None
@@ -670,8 +668,10 @@ _CONTROL_COMMANDS = {
 # The session's /heartbeat keeps its own ``heartbeat:<sid>`` row and main's heartbeat drivers (they admit a due
 # tick behind a busy turn); /loop's controls show it and act on it once the session has no loop.
 _HEARTBEAT_CONTROLS = {
-    "pause": lambda hb: f"⏸ Heartbeat paused: {hb.pause().prompt}\nUse /loop resume to continue.",
-    "resume": lambda hb: f"▶ Heartbeat resumed (every {format_interval(hb.resume().interval_seconds)}): {hb.state.prompt}",
+    "pause": lambda hb: (f"⏸ Heartbeat paused: {state.prompt}\nUse /loop resume to continue."
+                         if (state := hb.pause()) else "No loop set."),
+    "resume": lambda hb: (f"▶ Heartbeat resumed (every {format_interval(state.interval_seconds)}): {state.prompt}"
+                          if (state := hb.resume()) else "No loop to resume."),
     **dict.fromkeys(("stop", "clear", "cancel", "off"),
                     lambda hb: "✓ Heartbeat stopped." if hb.clear() else "No active loop."),
 }
@@ -685,7 +685,9 @@ def _heartbeat_control(mgr: LoopManager, heartbeat: Any, word: str) -> Optional[
         lines = [mgr.status_line()] if mgr.has_loop() else []
         return {"output": "\n".join([*lines, heartbeat.status_line()]), "created": False}
     handler = _HEARTBEAT_CONTROLS.get(word)
-    if handler is None or mgr.has_loop() or (word == "resume" and mgr.state is not None):
+    # A loop row answers resume while it can be revived (paused/done); a cleared row is no loop.
+    revivable = word == "resume" and mgr.state is not None and mgr.state.status != "cleared"
+    if handler is None or mgr.has_loop() or revivable:
         return None
     return {"output": handler(heartbeat), "created": False, "heartbeat": word}
 
