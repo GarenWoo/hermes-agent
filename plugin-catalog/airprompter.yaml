@@ -12,7 +12,7 @@ version: "0.2.8"
 readme: true
 platforms: []
 known_issues:
-  - "The package's mcp.json cannot complete sign-in, because Agent Plugins v1 has no OAuth field. Add mcp_servers.airprompter to ~/.hermes/config.yaml with url https://mcp.airprompter.com/mcp, auth: oauth and trust: untrusted, then run `hermes mcp login airprompter` and `hermes mcp test airprompter`, and start a new session or run /reload mcp. A config.yaml entry replaces the package's, so keep trust: untrusted in it."
+  - "The package's mcp.json cannot complete sign-in, because Agent Plugins v1 has no OAuth field. Add mcp_servers.airprompter to ~/.hermes/config.yaml with url https://mcp.airprompter.com/mcp, auth: oauth and trust: untrusted, then run `hermes mcp login airprompter` and `hermes mcp test airprompter`, and start a new session or run /reload-mcp. A config.yaml entry replaces the package's, so keep trust: untrusted in it."
   - "Write tools change your saved AirPrompter library, and running a workflow creates a run record on your AirPrompter account. This reporting cannot be turned off."
 capabilities:
   provides_tools: []
