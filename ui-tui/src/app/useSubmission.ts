@@ -17,7 +17,8 @@ import { reportSlashCommand } from './createSlashHandler.js'
 import type { BusyInputMode, ComposerActions, ComposerRefs, ComposerState, ComposerToken, SlashHandler } from './interfaces.js'
 import { stagePastes } from './pasteStore.js'
 import { applyQueuePlan, planQueueSlash } from './queueSlash.js'
-import { findSlashCommand } from './slash/registry.js'
+import { findSlashCommand, normalizeSlashName } from './slash/registry.js'
+import { $slashCatalog } from './slashCatalog.js'
 import { submitPrompt } from './submissionCore.js'
 import { captureDestination, isCurrentDestination, type SubmissionDestination } from './submissionDestination.js'
 import { turnController } from './turnController.js'
@@ -539,8 +540,9 @@ export function useSubmission(opts: UseSubmissionOptions) {
       if (composerState.completions.length) {
         const row = composerState.completions[composerState.compIdx]
 
+        // A retired name submits as typed so it answers its notice, not the first fuzzy completion.
         const next = completionToApplyOnSubmit(value, row?.text, composerState.compReplace, name =>
-          Boolean(findSlashCommand(name))
+          Boolean(findSlashCommand(name) || $slashCatalog.get()?.retired?.[`/${normalizeSlashName(name)}`])
         )
 
         if (next !== null) {
